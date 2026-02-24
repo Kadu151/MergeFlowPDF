@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MergeFlow PDF | Mesclador Profissional</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PDF-Lib -->
+  <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+
+  <style>
+    .glass {
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+  </style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-900 to-slate-900 flex items-center justify-center p-6">
+
+  <div class="glass shadow-2xl rounded-3xl p-10 w-full max-w-2xl text-white">
+
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-bold tracking-tight">MergeFlow PDF</h1>
+      <p class="text-slate-300 mt-2 text-sm">
+        Mescle seus arquivos PDF com rapidez e segurança
+      </p>
+    </div>
+
+    <!-- Drop Area -->
+    <div id="dropZone"
+      class="border-2 border-dashed border-slate-400/40 rounded-2xl p-8 text-center cursor-pointer transition-all duration-300 hover:border-indigo-400 hover:bg-white/5">
+
+      <p class="text-slate-300">
+        Arraste seus PDFs aqui ou clique para selecionar
+      </p>
+
+      <input 
+        type="file"
+        id="pdfInput"
+        multiple
+        accept="application/pdf"
+        class="hidden"
+      />
+    </div>
+
+    <!-- Lista -->
+    <div class="mt-6">
+      <ul id="fileList" class="space-y-2 text-sm text-slate-200"></ul>
+    </div>
+
+    <!-- Botão -->
+    <button
+      id="mergeBtn"
+      disabled
+      class="mt-8 w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 
+             py-3 rounded-xl font-semibold transition-all duration-300 shadow-lg"
+    >
+      Mesclar PDFs
+    </button>
+
+    <!-- Status -->
+    <p id="status" class="text-center mt-4 text-sm text-slate-300"></p>
+
+  </div>
+
+<script>
+  const dropZone = document.getElementById("dropZone");
+  const pdfInput = document.getElementById("pdfInput");
+  const mergeBtn = document.getElementById("mergeBtn");
+  const fileList = document.getElementById("fileList");
+  const statusText = document.getElementById("status");
+
+  let selectedFiles = [];
+
+  // Abrir seletor ao clicar
+  dropZone.addEventListener("click", () => pdfInput.click());
+
+  pdfInput.addEventListener("change", (e) => {
+    handleFiles(e.target.files);
+  });
+
+  // Drag & Drop
+  dropZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropZone.classList.add("border-indigo-400", "bg-white/10");
+  });
+
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("border-indigo-400", "bg-white/10");
+  });
+
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("border-indigo-400", "bg-white/10");
+    handleFiles(e.dataTransfer.files);
+  });
+
+  function handleFiles(files) {
+    selectedFiles = Array.from(files);
+    fileList.innerHTML = "";
+
+    if (selectedFiles.length > 0) {
+      mergeBtn.disabled = false;
+
+      selectedFiles.forEach((file, index) => {
+        const li = document.createElement("li");
+        li.className = "bg-white/5 p-3 rounded-lg flex justify-between items-center";
+        li.innerHTML = `
+          <span>${index + 1}. ${file.name}</span>
+          <span class="text-xs text-slate-400">${(file.size / 1024).toFixed(1)} KB</span>
+        `;
+        fileList.appendChild(li);
+      });
+    }
+  }
+
+  mergeBtn.addEventListener("click", async () => {
+    if (selectedFiles.length < 2) {
+      alert("Selecione pelo menos 2 PDFs.");
+      return;
+    }
+
+    try {
+      statusText.textContent = "Processando documentos...";
+      mergeBtn.disabled = true;
+
+      const { PDFDocument } = PDFLib;
+      const mergedPdf = await PDFDocument.create();
+
+      for (const file of selectedFiles) {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await PDFDocument.load(arrayBuffer);
+        const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+        pages.forEach((page) => mergedPdf.addPage(page));
+      }
+
+      const mergedPdfBytes = await mergedPdf.save();
+      const blob = new Blob([mergedPdfBytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "MergeFlow_PDF_Unificado.pdf";
+      a.click();
+
+      URL.revokeObjectURL(url);
+
+      statusText.textContent = "PDF gerado com sucesso!";
+      mergeBtn.disabled = false;
+
+    } catch (error) {
+      console.error(error);
+      statusText.textContent = "Erro ao mesclar os PDFs.";
+      mergeBtn.disabled = false;
+    }
+  });
+</script>
+
+</body>
+</html>
